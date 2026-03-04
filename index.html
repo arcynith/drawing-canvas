@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Drawing Canvas — Papan Gambar Digital</title>
+    <meta
+      name="description"
+      content="Kanvas gambar sederhana dengan alat dasar dan export PNG."
+    />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      :root {
+        --bg: #f5f5f5;
+        --card: #fff;
+        --ink: #1a1a1a;
+        --dim: #999;
+        --line: #e0e0e0;
+        --blue: #2563eb;
+        --font: "Inter", sans-serif;
+        --mono: "JetBrains Mono", monospace;
+      }
+      body {
+        font-family: var(--font);
+        background: var(--bg);
+        color: var(--ink);
+        min-height: 100vh;
+        font-size: 14px;
+      }
+      .app {
+        max-width: 900px;
+        margin: 0 auto;
+        padding: clamp(12px, 2vw, 20px);
+      }
+
+      .toolbar {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 8px 12px;
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        flex-wrap: wrap;
+        margin-bottom: 8px;
+      }
+      .tool-btn {
+        width: 36px;
+        height: 36px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: transparent;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: all 0.2s;
+        color: var(--dim);
+      }
+      .tool-btn:hover {
+        border-color: var(--blue);
+        color: var(--blue);
+      }
+      .tool-btn.active {
+        background: var(--blue);
+        color: #fff;
+        border-color: var(--blue);
+      }
+      .tool-sep {
+        width: 1px;
+        height: 24px;
+        background: var(--line);
+      }
+      .tool-label {
+        font-family: var(--mono);
+        font-size: 9px;
+        color: var(--dim);
+        text-transform: uppercase;
+      }
+      .color-input {
+        width: 32px;
+        height: 32px;
+        border: none;
+        border-radius: 6px;
+        cursor: pointer;
+        padding: 0;
+        background: none;
+      }
+      .size-slider {
+        width: 80px;
+        -webkit-appearance: none;
+        height: 4px;
+        background: var(--line);
+        border-radius: 2px;
+        outline: none;
+      }
+      .size-slider::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        background: var(--blue);
+        cursor: pointer;
+      }
+      .size-val {
+        font-family: var(--mono);
+        font-size: 11px;
+        color: var(--dim);
+        width: 24px;
+        text-align: center;
+      }
+
+      .canvas-wrap {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        overflow: hidden;
+        position: relative;
+        touch-action: none;
+      }
+      canvas {
+        display: block;
+        cursor: crosshair;
+        width: 100%;
+        height: auto;
+      }
+
+      footer {
+        text-align: center;
+        font-size: 10px;
+        color: var(--dim);
+        margin-top: 8px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app">
+      <div class="toolbar">
+        <button
+          class="tool-btn active"
+          id="btnPen"
+          onclick="setTool('pen')"
+          title="Pen"
+        >
+          <i data-lucide="pen-line" style="width: 16px; height: 16px"></i>
+        </button>
+        <button
+          class="tool-btn"
+          id="btnEraser"
+          onclick="setTool('eraser')"
+          title="Eraser"
+        >
+          <i data-lucide="eraser" style="width: 16px; height: 16px"></i>
+        </button>
+        <div class="tool-sep"></div>
+        <span class="tool-label">Warna</span>
+        <input
+          type="color"
+          class="color-input"
+          id="colorPicker"
+          value="#1A1A1A"
+          oninput="brushColor = this.value"
+        />
+        <div class="tool-sep"></div>
+        <span class="tool-label">Ukuran</span>
+        <input
+          type="range"
+          class="size-slider"
+          id="sizePicker"
+          min="1"
+          max="40"
+          value="4"
+          oninput="
+            brushSize = parseInt(this.value);
+            document.getElementById('sizeVal').textContent = this.value;
+          "
+        />
+        <span class="size-val" id="sizeVal">4</span>
+        <div class="tool-sep"></div>
+        <button class="tool-btn" onclick="undo()" title="Undo">
+          <i data-lucide="undo-2" style="width: 16px; height: 16px"></i>
+        </button>
+        <button class="tool-btn" onclick="clearCanvas()" title="Clear">
+          <i data-lucide="trash-2" style="width: 16px; height: 16px"></i>
+        </button>
+        <button class="tool-btn" onclick="exportPNG()" title="Export PNG">
+          <i data-lucide="download" style="width: 16px; height: 16px"></i>
+        </button>
+      </div>
+
+      <div class="canvas-wrap">
+        <canvas id="canvas" width="860" height="600"></canvas>
+      </div>
+      <footer>🎨 PROJECT #76 — Drawing Canvas</footer>
+    </div>
+    <script>
+      lucide.createIcons();
+      const canvas = document.getElementById("canvas");
+      const ctx = canvas.getContext("2d");
+      let drawing = false,
+        tool = "pen",
+        brushColor = "#1A1A1A",
+        brushSize = 4;
+      let history = [];
+      let lastX = 0,
+        lastY = 0;
+
+      function saveState() {
+        history.push(canvas.toDataURL());
+        if (history.length > 30) history.shift();
+      }
+      function undo() {
+        if (!history.length) return;
+        const img = new Image();
+        img.onload = () => {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 0, 0);
+        };
+        img.src = history.pop();
+      }
+
+      function clearCanvas() {
+        saveState();
+        ctx.fillStyle = "#FFF";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      }
+
+      function setTool(t) {
+        tool = t;
+        document
+          .getElementById("btnPen")
+          .classList.toggle("active", t === "pen");
+        document
+          .getElementById("btnEraser")
+          .classList.toggle("active", t === "eraser");
+        canvas.style.cursor = t === "eraser" ? "cell" : "crosshair";
+      }
+
+      function getPos(e) {
+        const rect = canvas.getBoundingClientRect();
+        const scaleX = canvas.width / rect.width;
+        const scaleY = canvas.height / rect.height;
+        const touch = e.touches ? e.touches[0] : e;
+        return {
+          x: (touch.clientX - rect.left) * scaleX,
+          y: (touch.clientY - rect.top) * scaleY,
+        };
+      }
+
+      function startDraw(e) {
+        e.preventDefault();
+        drawing = true;
+        saveState();
+        const p = getPos(e);
+        lastX = p.x;
+        lastY = p.y;
+      }
+      function draw(e) {
+        if (!drawing) return;
+        e.preventDefault();
+        const p = getPos(e);
+        ctx.beginPath();
+        ctx.moveTo(lastX, lastY);
+        ctx.lineTo(p.x, p.y);
+        ctx.strokeStyle = tool === "eraser" ? "#FFFFFF" : brushColor;
+        ctx.lineWidth = tool === "eraser" ? brushSize * 4 : brushSize;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.stroke();
+        lastX = p.x;
+        lastY = p.y;
+      }
+      function endDraw() {
+        drawing = false;
+      }
+
+      canvas.addEventListener("mousedown", startDraw);
+      canvas.addEventListener("mousemove", draw);
+      canvas.addEventListener("mouseup", endDraw);
+      canvas.addEventListener("mouseleave", endDraw);
+      canvas.addEventListener("touchstart", startDraw, { passive: false });
+      canvas.addEventListener("touchmove", draw, { passive: false });
+      canvas.addEventListener("touchend", endDraw);
+
+      function exportPNG() {
+        const a = document.createElement("a");
+        a.download = "drawing.png";
+        a.href = canvas.toDataURL("image/png");
+        a.click();
+      }
+
+      // Init white canvas
+      ctx.fillStyle = "#FFF";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    </script>
+  </body>
+</html>
